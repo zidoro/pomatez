@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use tauri::path::BaseDirectory;
 use tauri::{
     image::Image,
-    tray::{MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    tray::TrayIconBuilder,
     App, Manager, Runtime,
 };
 
@@ -64,21 +64,23 @@ impl PomatezTray for App {
             eprintln!("Failed to create the menu bar panel: {e}");
         }
 
-        let _ = TrayIconBuilder::with_id(TRAY_ID)
+        let tray = TrayIconBuilder::with_id(TRAY_ID)
             .tooltip("Pomodoro Lovers")
             .icon(icon)
-            .on_tray_icon_event(|tray, event| {
-                if let TrayIconEvent::Click {
-                    button_state: MouseButtonState::Up,
-                    rect,
-                    ..
-                } = event
-                {
-                    popover::toggle(tray.app_handle(), rect);
-                }
-            })
             .build(self)
             .expect("failed to build tray icon");
+
+        // tray-icon's own click events don't arrive on current macOS, so the
+        // status item's button reports clicks to us directly.
+        let handle = self.handle().clone();
+        let _ = tray.with_inner_tray_icon(move |inner| {
+            if let Some(item) = inner.ns_status_item() {
+                crate::tray_click::attach(
+                    item,
+                    Box::new(move |rect| popover::toggle(&handle, rect)),
+                );
+            }
+        });
     }
 }
 

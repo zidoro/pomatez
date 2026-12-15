@@ -9,17 +9,10 @@ const StickySection: React.FC = () => {
     <StyledSectionSticky>
       <StyledStarButton
         as="a"
-        href="https://github.com/zidoro/pomatez"
+        href="https://github.com/ptahsohn/Pomodoro-lovers"
         target="_blank"
       >
         {t("sticky.starGithub")}
-      </StyledStarButton>
-      <StyledStarButton
-        as="a"
-        href="https://discord.gg/ZqPqN3hwcB"
-        target="_blank"
-      >
-        {t("sticky.joinDiscord")}
       </StyledStarButton>
     </StyledSectionSticky>
   );

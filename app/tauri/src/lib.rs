@@ -6,6 +6,7 @@ mod commands;
 mod db;
 mod popover;
 mod system_tray;
+mod tray_click;
 mod timer;
 
 #[cfg(desktop)]

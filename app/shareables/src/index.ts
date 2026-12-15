@@ -28,6 +28,6 @@ export const TO_MAIN: string[] = [
 export const FROM_MAIN: string[] = [UPDATE_AVAILABLE];
 
 export const RELEASE_NOTES_LINK =
-  "https://github.com/zidoro/pomatez/releases/latest";
+  "https://github.com/ptahsohn/Pomodoro-lovers/releases/latest";
 
 export const DISCORD_LINK = "https://discord.com/invite/ZqPqN3hwcB";
