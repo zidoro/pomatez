@@ -1,0 +1,39 @@
+name: Mac build and tests
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test-and-build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Use Node.js 24.x
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24.x
+          cache: "yarn"
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./app/tauri -> target"
+      - name: Install packages
+        run: yarn install --frozen-lockfile --network-timeout 120000
+      - name: Build the web UI
+        run: yarn build
+      - name: Rust tests
+        run: yarn test:rust
+      - name: UI tests
+        run: yarn test:renderer
+      - name: Build the app (unsigned)
+        run: yarn build:mac
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pomodoro-lovers-mac
+          path: app/tauri/target/release/bundle/dmg/*.dmg

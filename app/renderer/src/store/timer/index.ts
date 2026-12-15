@@ -1,39 +1,29 @@
-import { createSlice } from "@reduxjs/toolkit";
+import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import { defaultTimer } from "./defaultTimer";
-import { TimerPayload } from "./types";
+import type { TimerTypes } from "./types";
 
+/**
+ * A read-only mirror of the timer engine in the app's Rust side.
+ * Screens change the timer through `engine` in timer/engineClient.ts;
+ * the engine's state events are the only thing that updates this slice.
+ */
 const timerSlice = createSlice({
   name: "timer",
   initialState: defaultTimer,
   reducers: {
-    setPlay(state, action: TimerPayload<"playing">) {
-      state.playing = action.payload;
-    },
-
-    setTimerType(state, action: TimerPayload<"timerType">) {
-      state.timerType = action.payload;
-    },
-
-    setRound(state, action: TimerPayload<"round">) {
-      state.round = action.payload;
-    },
-
-    skipTimer(state, action: TimerPayload<"timerType">) {
-      state.timerType = action.payload;
-    },
-
-    restartTimer() {
-      return defaultTimer;
+    syncFromEngine(
+      state,
+      action: PayloadAction<
+        Pick<TimerTypes, "playing" | "round" | "timerType">
+      >
+    ) {
+      state.playing = action.payload.playing;
+      state.round = action.payload.round;
+      state.timerType = action.payload.timerType;
     },
   },
 });
 
-export const {
-  setPlay,
-  setTimerType,
-  setRound,
-  skipTimer,
-  restartTimer,
-} = timerSlice.actions;
+export const { syncFromEngine } = timerSlice.actions;
 
 export default timerSlice.reducer;

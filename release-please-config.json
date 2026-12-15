@@ -2,7 +2,19 @@
   "release-type": "node",
   "packages": {
     ".": {
-      "package-name": ""
+      "package-name": "",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "app/tauri/tauri.conf.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "app/renderer/package.json",
+          "jsonpath": "$.version"
+        }
+      ]
     }
   },
   "last-release-sha": "cda1eaf134c2e3298eb813bffb8faf6f748edafd",
@@ -25,17 +37,40 @@
     }
   ],
   "changelog-sections": [
-    { "type": "feat", "section": "Features ✨" },
-    { "type": "feature", "section": "Features ✨" },
-    { "type": "fix", "section": "Bug Fixes \uD83D\uDC1B" },
-    { "type": "perf", "section": "Performance Improvements ⚡️" },
+    {
+      "type": "feat",
+      "section": "Features \u2728"
+    },
+    {
+      "type": "feature",
+      "section": "Features \u2728"
+    },
+    {
+      "type": "fix",
+      "section": "Bug Fixes \ud83d\udc1b"
+    },
+    {
+      "type": "perf",
+      "section": "Performance Improvements \u26a1\ufe0f"
+    },
     {
       "type": "tweak",
-      "section": "Changes to Existing Features \uD83D\uDD27"
+      "section": "Changes to Existing Features \ud83d\udd27"
     },
-    { "type": "revert", "section": "Reverts ⏪️" },
-    { "type": "docs", "section": "Documentation", "hidden": true },
-    { "type": "style", "section": "Styles", "hidden": true },
+    {
+      "type": "revert",
+      "section": "Reverts \u23ea\ufe0f"
+    },
+    {
+      "type": "docs",
+      "section": "Documentation",
+      "hidden": true
+    },
+    {
+      "type": "style",
+      "section": "Styles",
+      "hidden": true
+    },
     {
       "type": "chore",
       "section": "Miscellaneous Chores",
@@ -46,8 +81,16 @@
       "section": "Code Refactoring",
       "hidden": true
     },
-    { "type": "test", "section": "Tests", "hidden": true },
-    { "type": "build", "section": "Build System", "hidden": true },
+    {
+      "type": "test",
+      "section": "Tests",
+      "hidden": true
+    },
+    {
+      "type": "build",
+      "section": "Build System",
+      "hidden": true
+    },
     {
       "type": "ci",
       "section": "Continuous Integration",

@@ -2,15 +2,8 @@ import WarningBell from "assets/audios/warning-bell.wav";
 import { SVG } from "components";
 import React, { useCallback, useEffect, useState } from "react";
 import { useAppDispatch, useAppSelector } from "hooks/storeHooks";
-import { TimerStatus } from "store/timer/types";
-import {
-  setEnableCompactMode,
-  setPlay,
-  setRound,
-  setTimerType,
-  skipTimer,
-  toggleNotificationSound,
-} from "store";
+import { setEnableCompactMode, toggleNotificationSound } from "store";
+import { engine, hasEngine } from "timer/engineClient";
 import {
   StyledControl,
   StyledControlMain,
@@ -68,13 +61,8 @@ const Control: React.FC<Props> = ({ resetTimerAction }) => {
       activateWarning();
       return;
     }
-    dispatch(setPlay(!timer.playing));
-  }, [
-    dispatch,
-    activateWarning,
-    timer.playing,
-    settings.enableStrictMode,
-  ]);
+    if (hasEngine()) engine.toggle().catch(console.error);
+  }, [activateWarning, timer.playing, settings.enableStrictMode]);
 
   const onNotifacationSoundCallback = useCallback(() => {
     dispatch(toggleNotificationSound());
@@ -90,47 +78,12 @@ const Control: React.FC<Props> = ({ resetTimerAction }) => {
       return;
     }
 
-    switch (timer.timerType) {
-      case TimerStatus.STAY_FOCUS:
-        if (timer.round < config.sessionRounds) {
-          dispatch(skipTimer(TimerStatus.SHORT_BREAK));
-        } else {
-          dispatch(skipTimer(TimerStatus.LONG_BREAK));
-        }
-        if (!timer.playing) dispatch(setPlay(!timer.playing));
-        break;
-
-      case TimerStatus.SHORT_BREAK:
-        dispatch(skipTimer(TimerStatus.STAY_FOCUS));
-        dispatch(setRound(timer.round + 1));
-        if (!timer.playing) dispatch(setPlay(!timer.playing));
-        break;
-
-      case TimerStatus.LONG_BREAK:
-        dispatch(skipTimer(TimerStatus.STAY_FOCUS));
-        dispatch(setRound(1));
-        if (!timer.playing) dispatch(setPlay(!timer.playing));
-        break;
-
-      case TimerStatus.SPECIAL_BREAK:
-        dispatch(skipTimer(TimerStatus.STAY_FOCUS));
-        if (!timer.playing) dispatch(setPlay(!timer.playing));
-        break;
-    }
-  }, [
-    dispatch,
-    timer.round,
-    timer.playing,
-    timer.timerType,
-    settings.enableStrictMode,
-    config.sessionRounds,
-    activateWarning,
-  ]);
+    if (hasEngine()) engine.skip().catch(console.error);
+  }, [timer.playing, settings.enableStrictMode, activateWarning]);
 
   const onResetSessionCallback = useCallback(() => {
-    dispatch(setTimerType(TimerStatus.STAY_FOCUS));
-    dispatch(setRound(1));
-  }, [dispatch]);
+    if (hasEngine()) engine.resetRounds().catch(console.error);
+  }, []);
 
   useEffect(() => {
     let timeout: NodeJS.Timeout;

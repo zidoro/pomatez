@@ -38,6 +38,26 @@
    </a>
 </p>
 
+## About this fork
+
+Pomodoro Lovers is a Mac-only build of [Pomatez](https://github.com/zidoro/pomatez), extended with the features on the Pomatez roadmap. Compared with upstream:
+
+- Only the Tauri app is kept; the Electron app and the Windows and Linux builds are removed.
+- The timer runs in the app's Rust side (`app/tauri/src/timer`), not in the window, so it keeps exact time while every window is hidden.
+- Every focus and break phase is saved to a local SQLite database (`pomodoro-lovers.db` in the app's data folder) for the coming productivity report.
+- The app id is `com.ptahsohn.pomodorolovers` and the upstream auto-updater feed is turned off.
+
+### Develop on a Mac
+
+You need Node 24, Yarn 1 and Rust stable (`brew install node@24 rustup`, then `rustup default stable` and `corepack enable`).
+
+```bash
+yarn install
+yarn tauri:dev      # run the app with live reload
+yarn test           # Rust and UI tests
+yarn build:mac      # build the .app and .dmg in app/tauri/target/release/bundle
+```
+
 ![App Preview](.github/assets/preview.png)
 
 ## :sparkles: Features

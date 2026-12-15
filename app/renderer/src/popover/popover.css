@@ -1,0 +1,311 @@
+/* The menu bar panel. The window itself is a translucent macOS "popover"
+   material (see app/tauri/src/popover.rs), so the page stays transparent and
+   only draws its contents. Colours follow the system appearance, as the
+   material does. */
+
+html.pl-popover,
+html.pl-popover body,
+html.pl-popover #app {
+  background: transparent !important;
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.pl-panel {
+  --text: #1d1d1f;
+  --muted: rgba(60, 60, 67, 0.72);
+  --card: rgba(255, 255, 255, 0.55);
+  --line: rgba(60, 60, 67, 0.16);
+  --accent: #007bc7;
+  --focus: #007bc7;
+  --short: #00855f;
+  --long: #a66703;
+  --special: #8e44ad;
+
+  box-sizing: border-box;
+  height: 100%;
+  padding: 14px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--text);
+  font: 13px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue",
+    sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+@media (prefers-color-scheme: dark) {
+  .pl-panel {
+    --text: #f5f5f7;
+    --muted: rgba(235, 235, 245, 0.64);
+    --card: rgba(255, 255, 255, 0.08);
+    --line: rgba(235, 235, 245, 0.16);
+    --accent: #3fa9f5;
+    --focus: #3fa9f5;
+    --short: #30c48d;
+    --long: #e0a030;
+    --special: #c08be0;
+  }
+}
+
+.pl-panel button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.pl-panel button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.pl-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pl-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+}
+
+.pl-header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pl-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pl-subtitle,
+.pl-muted {
+  color: var(--muted);
+}
+
+.pl-muted {
+  margin: 0;
+}
+
+.pl-small {
+  font-size: 12px;
+}
+
+.pl-link {
+  color: var(--accent) !important;
+  white-space: nowrap;
+}
+
+.pl-link:hover {
+  text-decoration: underline;
+}
+
+.pl-card {
+  background: var(--card);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.pl-timer {
+  --phase: var(--focus);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.pl-timer.short {
+  --phase: var(--short);
+}
+.pl-timer.long {
+  --phase: var(--long);
+}
+.pl-timer.special {
+  --phase: var(--special);
+}
+
+.pl-time {
+  font-size: 44px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+  color: var(--phase);
+}
+
+.pl-progress {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.pl-progress-fill {
+  height: 100%;
+  background: var(--phase);
+  transition: width 0.4s linear;
+}
+
+.pl-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pl-controls svg {
+  display: block;
+}
+
+.pl-round svg {
+  width: 30px;
+  height: 30px;
+}
+
+.pl-play {
+  color: var(--phase) !important;
+}
+
+.pl-play svg {
+  width: 48px;
+  height: 48px;
+}
+
+.pl-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.pl-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.pl-heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pl-current {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pl-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pl-task input {
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+
+.pl-task-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-current .pl-task-text {
+  font-weight: 500;
+}
+
+.pl-next {
+  padding: 0 12px;
+}
+
+.pl-add input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+.pl-add input:focus {
+  border-color: var(--accent);
+}
+
+.pl-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  position: relative;
+}
+
+.pl-toggle input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pl-switch {
+  flex: none;
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--line);
+  position: relative;
+  transition: background 0.15s;
+  cursor: pointer;
+}
+
+.pl-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+}
+
+.pl-toggle input:checked + .pl-switch {
+  background: var(--accent);
+}
+
+.pl-toggle input:checked + .pl-switch::after {
+  transform: translateX(14px);
+}
+
+.pl-toggle input:focus-visible + .pl-switch {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pl-footer {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}

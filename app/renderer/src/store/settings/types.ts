@@ -17,7 +17,6 @@ export type SettingTypes = {
   autoStartWorkTime: boolean;
   notificationType: NotificationTypes;
   openAtLogin: boolean;
-  enableRPC: boolean;
   language: LanguageOption;
 };
 

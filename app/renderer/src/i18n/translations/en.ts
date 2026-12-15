@@ -94,7 +94,6 @@ export const en = {
     closeToTray: "Close To Tray",
     voiceAssistance: "Voice Assistance",
     openAtLogin: "Open At Login",
-    enableRichPresence: "Enable Rich Presence",
     notificationNone: "none",
     notificationNormal: "normal",
     notificationExtra: "extra",

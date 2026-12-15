@@ -18,15 +18,15 @@ const HelpSection: React.FC = () => {
     <SettingSection heading={t("help.heading")}>
       <Help
         label={t("help.officialWebsite")}
-        link="https://zidoro.github.io/pomatez/"
+        link="https://github.com/ptahsohn/Pomodoro-lovers#readme"
       />
       <Help
         label={t("help.openIssue")}
-        link="https://github.com/zidoro/pomatez/issues"
+        link="https://github.com/ptahsohn/Pomodoro-lovers/issues"
       />
       <Help
         label={t("help.releaseNotes")}
-        link="https://github.com/zidoro/pomatez/releases/latest"
+        link="https://github.com/ptahsohn/Pomodoro-lovers/releases/latest"
       />
     </SettingSection>
   );
