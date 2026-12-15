@@ -14,7 +14,6 @@ import {
   setEnableVoiceAssistance,
   setEnableCompactMode,
   setOpenAtLogin,
-  setEnableRPC,
   setFollowSystemTheme,
 } from "store";
 import { Toggler, TogglerProps, Collapse, Radio } from "components";
@@ -150,14 +149,6 @@ const FeatureSection: React.FC = () => {
           display: "none",
         }),
       },
-    },
-    {
-      id: "enable-rpc",
-      label: t("settings.enableRichPresence"),
-      checked: settings.enableRPC,
-      onChange: useCallback(() => {
-        dispatch(setEnableRPC(!settings.enableRPC));
-      }, [dispatch, settings.enableRPC]),
     },
   ];
 

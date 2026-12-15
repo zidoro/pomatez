@@ -93,7 +93,6 @@ export const ja = {
     closeToTray: "トレイに閉じる",
     voiceAssistance: "音声アシスタント",
     openAtLogin: "ログイン時に起動",
-    enableRichPresence: "Rich Presence を有効化",
     notificationNone: "なし",
     notificationNormal: "通常",
     notificationExtra: "拡張",

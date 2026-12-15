@@ -144,10 +144,6 @@ const settingsSlice = createSlice({
       state.openAtLogin = action.payload;
     },
 
-    setEnableRPC(state, action: SettingsPayload<"enableRPC">) {
-      state.enableRPC = action.payload;
-    },
-
     setLanguage(state, action: SettingsPayload<"language">) {
       state.language = action.payload;
     },
@@ -174,7 +170,6 @@ export const {
   setMinimizeToTray,
   setNotificationType,
   setOpenAtLogin,
-  setEnableRPC,
   setLanguage,
   setUseNativeTitlebar,
   toggleNotificationSound,

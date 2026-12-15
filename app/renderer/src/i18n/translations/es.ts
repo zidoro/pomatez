@@ -94,7 +94,6 @@ export const es = {
     closeToTray: "Cerrar a la bandeja",
     voiceAssistance: "Asistencia de voz",
     openAtLogin: "Abrir al iniciar",
-    enableRichPresence: "Activar Rich Presence",
     notificationNone: "ninguna",
     notificationNormal: "normal",
     notificationExtra: "extra",

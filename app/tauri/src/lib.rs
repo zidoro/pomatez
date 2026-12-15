@@ -3,7 +3,9 @@ use tauri_plugin_autostart::MacosLauncher;
 
 #[macro_use]
 mod commands;
+mod db;
 mod system_tray;
+mod timer;
 
 #[cfg(desktop)]
 mod global_shortcuts;
@@ -44,6 +46,8 @@ pub fn run() {
     let app = builder
         .register_pomatez_commands()
         .setup(|app| {
+            timer::setup(app.handle());
+
             #[cfg(desktop)]
             {
                 app.setup_global_shortcuts();
@@ -74,7 +78,7 @@ pub fn run() {
             #[cfg(debug_assertions)]
             window.open_devtools();
 
-            println!("Pomatez is ready");
+            println!("Pomodoro Lovers is ready");
         }
     });
 }

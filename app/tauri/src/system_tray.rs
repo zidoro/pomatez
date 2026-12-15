@@ -71,7 +71,10 @@ impl PomatezTray for App {
 
         let _ = TrayIconBuilder::with_id(TRAY_ID)
             .menu(&menu)
-            .tooltip("Pomatez")
+            // Left click shows the window; the menu stays on right click so the
+            // two no longer compete on macOS.
+            .show_menu_on_left_click(false)
+            .tooltip("Pomodoro Lovers")
             .icon(icon)
             .on_menu_event(|app, event| match event.id().as_ref() {
                 "show" => {

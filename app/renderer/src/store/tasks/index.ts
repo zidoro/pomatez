@@ -300,4 +300,5 @@ export const {
   skipTaskCard,
 } = tasksSlice.actions;
 
-export default undoable(tasksSlice.reducer);
+// Keep the last 50 task edits for undo, so history does not grow all session.
+export default undoable(tasksSlice.reducer, { limit: 50 });

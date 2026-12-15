@@ -7,5 +7,5 @@ fn main() {
     // (Gdk Error 71, WebLoaderStrategy internallyFailedLoadTimerFired)
     std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
 
-    pomatez_lib::run();
+    pomodoro_lovers_lib::run();
 }

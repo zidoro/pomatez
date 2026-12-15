@@ -1,8 +1,16 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import useStayAwake from "use-stay-awake";
-import { setPlay, setRound, setTimerType } from "store";
+import { syncFromEngine } from "store";
 import { useNotification } from "hooks";
-import { isEqualToOne, padNum } from "utils";
+import { isEqualToOne } from "utils";
+import {
+  engine,
+  hasEngine,
+  shownSeconds,
+  toEngineConfig,
+  type EngineEvent,
+  type EngineSnapshot,
+} from "timer/engineClient";
 
 import notificationIcon from "assets/logos/notification-dark.png";
 
@@ -16,7 +24,9 @@ import { useAppDispatch, useAppSelector } from "hooks/storeHooks";
 import { TimerStatus } from "store/timer/types";
 
 type CounterProps = {
+  /** Seconds left in the current phase. */
   count: number;
+  /** Length of the current phase in seconds. */
   duration: number;
   timerType?: TimerStatus;
   resetTimerAction?: () => void;
@@ -28,14 +38,18 @@ const CounterContext = React.createContext<CounterProps>({
   duration: 0,
 });
 
+const minutes = (n: number) =>
+  `${n} ${isEqualToOne(n) ? "minute" : "minutes"}`;
+
+/**
+ * Shows the timer engine's state to the screens and turns its events into
+ * notifications and sounds. It does no timekeeping of its own.
+ */
 const CounterProvider: React.FC = ({ children }) => {
   const dispatch = useAppDispatch();
 
-  const { timer, config } = useAppSelector((state) => ({
-    timer: state.timer,
-    config: state.config,
-  }));
-
+  const timer = useAppSelector((state) => state.timer);
+  const config = useAppSelector((state) => state.config);
   const settings = useAppSelector((state) => state.settings);
 
   const { preventSleeping, allowSleeping } = useStayAwake();
@@ -48,67 +62,144 @@ const CounterProvider: React.FC = ({ children }) => {
     settings.notificationType !== "none"
   );
 
+  const [count, setCount] = useState(config.stayFocus * 60);
+  const [duration, setDuration] = useState(config.stayFocus * 60);
   const [shouldFullscreen, setShouldFullscreen] = useState(false);
 
-  const [count, setCount] = useState(config.stayFocus * 60);
-  const [lastCountTime, setLastCountTime] = useState(Date.now());
-  const [hasNotified30Seconds, setHasNotified30Seconds] =
-    useState(false);
-  const [hasNotified60Seconds, setHasNotified60Seconds] =
-    useState(false);
-  const [hasNotifiedBreak, setHasNotifiedBreak] = useState(false);
+  // Which "seconds left" warnings were already given in this phase.
+  const warned = useRef({ sixty: false, thirty: false });
+  const lastPhase = useRef<TimerStatus | null>(null);
+  const lastCount = useRef<number>(Infinity);
 
-  const [duration, setDuration] = useState(config.stayFocus * 60);
+  // Latest values for the engine event listener, without re-subscribing.
+  const latest = useRef({ config, settings, notification });
+  latest.current = { config, settings, notification };
 
-  const setTimerDuration = useCallback((time: number) => {
-    setDuration(time * 60);
-    setCount(time * 60);
-    setLastCountTime(Date.now());
-    setHasNotified30Seconds(false);
-    if (time > 1) {
-      setHasNotified60Seconds(false);
+  const applySnapshot = useCallback(
+    (s: EngineSnapshot) => {
+      const seconds = shownSeconds(s);
+      if (
+        s.phase !== lastPhase.current ||
+        seconds > lastCount.current
+      ) {
+        // New phase, or the same phase restarted: warnings may fire again.
+        warned.current = { sixty: false, thirty: false };
+      }
+      lastPhase.current = s.phase;
+      lastCount.current = seconds;
+
+      setCount(seconds);
+      setDuration(Math.round(s.durationMs / 1000));
+      dispatch(
+        syncFromEngine({
+          playing: s.playing,
+          round: s.round,
+          timerType: s.phase,
+        })
+      );
+    },
+    [dispatch]
+  );
+
+  const onEngineEvent = useCallback((event: EngineEvent) => {
+    const { config, settings, notification } = latest.current;
+    const voice = settings.enableVoiceAssistance;
+
+    if (event.kind === "specialBreakStarted") {
+      notification(
+        "Special break started.",
+        { body: `Enjoy your ${minutes(event.minutes)} special break.` },
+        specialBreakStartedWav
+      );
+      return;
     }
-    setHasNotifiedBreak(false);
+
+    if (event.completed === TimerStatus.STAY_FOCUS) {
+      if (event.next === TimerStatus.LONG_BREAK) {
+        notification(
+          "Session rounds completed.",
+          {
+            body: `Enjoy your ${minutes(config.longBreak)} long break.`,
+          },
+          voice && sessionCompletedWav
+        );
+      } else {
+        notification(
+          "Focus time finished.",
+          {
+            body: `Enjoy your ${minutes(
+              config.shortBreak
+            )} short break.`,
+          },
+          voice && focusFinishedWav
+        );
+      }
+      return;
+    }
+
+    notification(
+      "Break time finished.",
+      {
+        body: `Stay focused as much as possible for ${minutes(
+          config.stayFocus
+        )}.`,
+      },
+      voice && breakFinishedWav
+    );
   }, []);
 
-  // @ts-expect-error
-  window.isUserHaveSession = () => {
-    try {
-      return count < config.stayFocus * 60 || timer.round > 1;
-    } catch (_) {
-      return false;
-    }
-  };
+  // Follow the engine.
+  useEffect(() => {
+    if (!hasEngine()) return;
 
-  const resetTimerAction = useCallback(() => {
-    switch (timer.timerType) {
-      case TimerStatus.STAY_FOCUS:
-        setTimerDuration(config.stayFocus);
-        break;
-      case TimerStatus.SHORT_BREAK:
-        setTimerDuration(config.shortBreak);
-        break;
-      case TimerStatus.LONG_BREAK:
-        setTimerDuration(config.longBreak);
-        break;
-      case TimerStatus.SPECIAL_BREAK:
-        setTimerDuration(duration / 60);
-        break;
+    const unlistenState = engine.onState(applySnapshot);
+    const unlistenEvent = engine.onEvent(onEngineEvent);
+    engine.getState().then(applySnapshot).catch(console.error);
+
+    return () => {
+      unlistenState.then((f) => f());
+      unlistenEvent.then((f) => f());
+    };
+  }, [applySnapshot, onEngineEvent]);
+
+  // Send the saved settings to the engine whenever they change.
+  useEffect(() => {
+    if (!hasEngine()) return;
+    engine
+      .setConfig(toEngineConfig(config, settings.autoStartWorkTime))
+      .then(applySnapshot)
+      .catch(console.error);
+  }, [config, settings.autoStartWorkTime, applySnapshot]);
+
+  // "60 seconds left" before a break ends, "30 seconds left" before focus ends.
+  useEffect(() => {
+    if (settings.notificationType !== "extra" || count <= 0) return;
+
+    const voice = settings.enableVoiceAssistance;
+    if (timer.timerType === TimerStatus.STAY_FOCUS) {
+      if (count <= 30 && !warned.current.thirty) {
+        warned.current.thirty = true;
+        notification(
+          "30 seconds left.",
+          { body: "Pause all media playing if there's one." },
+          voice && thirtySecondsLeftWav
+        );
+      }
+    } else if (count <= 60 && !warned.current.sixty) {
+      warned.current.sixty = true;
+      notification(
+        "60 seconds left.",
+        { body: "Prepare yourself to stay focused again." },
+        voice && sixtySecondsLeftWav
+      );
     }
   }, [
-    config.longBreak,
-    config.stayFocus,
-    config.shortBreak,
+    count,
     timer.timerType,
-    duration,
-    setTimerDuration,
+    settings.notificationType,
+    settings.enableVoiceAssistance,
+    notification,
   ]);
-
-  useEffect(() => {
-    if (timer.playing) {
-      setLastCountTime(Date.now());
-    }
-  }, [timer.playing]);
 
   useEffect(() => {
     if (timer.playing && timer.timerType !== TimerStatus.STAY_FOCUS) {
@@ -119,324 +210,21 @@ const CounterProvider: React.FC = ({ children }) => {
   }, [timer.playing, timer.timerType, preventSleeping, allowSleeping]);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-
-    const { firstBreak, secondBreak, thirdBreak, fourthBreak } =
-      config.specialBreaks;
-
-    if (timer.playing) {
-      interval = setInterval(() => {
-        const date = new Date();
-        const currentTime =
-          padNum(date.getHours()) + ":" + padNum(date.getMinutes());
-
-        if (timer.timerType !== TimerStatus.SPECIAL_BREAK) {
-          if (firstBreak && currentTime === firstBreak.fromTime) {
-            dispatch(setTimerType(TimerStatus.SPECIAL_BREAK));
-            setTimerDuration(firstBreak.duration);
-            notification(
-              "Special break started.",
-              {
-                body: `Enjoy your ${firstBreak.duration} ${
-                  isEqualToOne(firstBreak.duration)
-                    ? "minute"
-                    : "minutes"
-                } special break.`,
-              },
-              specialBreakStartedWav
-            );
-            return;
-          }
-
-          if (secondBreak && currentTime === secondBreak.fromTime) {
-            dispatch(setTimerType(TimerStatus.SPECIAL_BREAK));
-            setTimerDuration(secondBreak.duration);
-            notification(
-              "Special break started.",
-              {
-                body: `Enjoy your ${secondBreak.duration} ${
-                  isEqualToOne(secondBreak.duration)
-                    ? "minute"
-                    : "minutes"
-                } special break.`,
-              },
-              specialBreakStartedWav
-            );
-            return;
-          }
-
-          if (thirdBreak && currentTime === thirdBreak.fromTime) {
-            dispatch(setTimerType(TimerStatus.SPECIAL_BREAK));
-            setTimerDuration(thirdBreak.duration);
-            notification(
-              "Special break started.",
-              {
-                body: `Enjoy your ${thirdBreak.duration} ${
-                  isEqualToOne(thirdBreak.duration)
-                    ? "minute"
-                    : "minutes"
-                } special break.`,
-              },
-              specialBreakStartedWav
-            );
-            return;
-          }
-
-          if (fourthBreak && currentTime === fourthBreak.fromTime) {
-            dispatch(setTimerType(TimerStatus.SPECIAL_BREAK));
-            setTimerDuration(fourthBreak.duration);
-            notification(
-              "Special break started.",
-              {
-                body: `Enjoy your ${fourthBreak.duration} ${
-                  isEqualToOne(fourthBreak.duration)
-                    ? "minute"
-                    : "minutes"
-                } special break.`,
-              },
-              specialBreakStartedWav
-            );
-            return;
-          }
-        } else {
-          return clearInterval(interval);
-        }
-      }, 500);
-    }
-
-    return () => clearInterval(interval);
-  }, [
-    config.specialBreaks,
-    timer.timerType,
-    timer.playing,
-    dispatch,
-    notification,
-    setTimerDuration,
-  ]);
-
-  useEffect(() => {
-    switch (timer.timerType) {
-      case TimerStatus.STAY_FOCUS:
-        setTimerDuration(config.stayFocus);
-        break;
-      case TimerStatus.SHORT_BREAK:
-        setTimerDuration(config.shortBreak);
-        break;
-      case TimerStatus.LONG_BREAK:
-        setTimerDuration(config.longBreak);
-        break;
-    }
-  }, [
-    setTimerDuration,
-    timer.timerType,
-    config.stayFocus,
-    config.shortBreak,
-    config.longBreak,
-  ]);
-
-  useEffect(() => {
-    let timerInterval: NodeJS.Timeout;
-
-    // calculate how far off a full second the countdown timer is and adjust the countdown timer accordingly
-    const offset = count % 1;
-    if (timer.playing) {
-      timerInterval = setInterval(() => {
-        setCount((prevState) => {
-          // Calculate time passed since last count
-          const now = Date.now();
-          const timePassed = now - lastCountTime;
-
-          setLastCountTime(Date.now());
-          return prevState - timePassed / 1000;
-        });
-      }, offset * 1000);
-    }
-
-    return () => clearInterval(timerInterval);
-  }, [timer.playing, lastCountTime, count]);
-
-  useEffect(() => {
-    if (settings.notificationType === "extra") {
-      if (count <= 60 && count > 0 && !hasNotified60Seconds) {
-        setHasNotified60Seconds(true);
-        if (timer.timerType === TimerStatus.SHORT_BREAK) {
-          notification(
-            "60 seconds left.",
-            { body: "Prepare yourself to stay focused again." },
-            settings.enableVoiceAssistance && sixtySecondsLeftWav
-          );
-        } else if (timer.timerType === TimerStatus.LONG_BREAK) {
-          notification(
-            "60 seconds left.",
-            { body: "Prepare yourself to stay focused again." },
-            settings.enableVoiceAssistance && sixtySecondsLeftWav
-          );
-        } else if (timer.timerType === TimerStatus.SPECIAL_BREAK) {
-          notification(
-            "60 seconds left.",
-            { body: "Prepare yourself to stay focused again." },
-            settings.enableVoiceAssistance && sixtySecondsLeftWav
-          );
-        }
-      } else if (
-        count <= 30 &&
-        count > 0 &&
-        timer.timerType === TimerStatus.STAY_FOCUS &&
-        !hasNotified30Seconds
-      ) {
-        setHasNotified30Seconds(true);
-        notification(
-          "30 seconds left.",
-          { body: "Pause all media playing if there's one." },
-          settings.enableVoiceAssistance && thirtySecondsLeftWav
-        );
-      }
-    }
-
-    if (count <= 0 && !hasNotifiedBreak) {
-      setHasNotifiedBreak(true);
-      switch (timer.timerType) {
-        case TimerStatus.STAY_FOCUS:
-          if (timer.round < config.sessionRounds) {
-            setTimeout(() => {
-              notification(
-                "Focus time finished.",
-                {
-                  body: `Enjoy your ${config.shortBreak} ${
-                    isEqualToOne(config.shortBreak)
-                      ? "minute"
-                      : "minutes"
-                  } short break.`,
-                },
-                settings.enableVoiceAssistance && focusFinishedWav
-              );
-
-              dispatch(setTimerType(TimerStatus.SHORT_BREAK));
-            }, 1000);
-          } else {
-            setTimeout(() => {
-              notification(
-                "Session rounds completed.",
-                {
-                  body: `Enjoy your ${config.longBreak} ${
-                    isEqualToOne(config.longBreak)
-                      ? "minute"
-                      : "minutes"
-                  } long break.`,
-                },
-                settings.enableVoiceAssistance && sessionCompletedWav
-              );
-
-              dispatch(setTimerType(TimerStatus.LONG_BREAK));
-            }, 1000);
-          }
-          break;
-
-        case TimerStatus.SHORT_BREAK:
-          setTimeout(() => {
-            notification(
-              "Break time finished.",
-              {
-                body: `Stay focused as much as possible for ${
-                  config.stayFocus
-                } ${
-                  isEqualToOne(config.stayFocus) ? "minute" : "minutes"
-                }.`,
-              },
-              settings.enableVoiceAssistance && breakFinishedWav
-            );
-
-            dispatch(setTimerType(TimerStatus.STAY_FOCUS));
-            dispatch(setRound(timer.round + 1));
-
-            if (!settings.autoStartWorkTime) {
-              dispatch(setPlay(false));
-            }
-          }, 1000);
-          break;
-
-        case TimerStatus.LONG_BREAK:
-          setTimeout(() => {
-            notification(
-              "Break time finished.",
-              {
-                body: `Stay focused as much as possible for ${
-                  config.stayFocus
-                } ${
-                  isEqualToOne(config.stayFocus) ? "minute" : "minutes"
-                }.`,
-              },
-              settings.enableVoiceAssistance && breakFinishedWav
-            );
-
-            dispatch(setTimerType(TimerStatus.STAY_FOCUS));
-            dispatch(setRound(1));
-
-            if (!settings.autoStartWorkTime) {
-              dispatch(setPlay(false));
-            }
-          }, 1000);
-          break;
-
-        case TimerStatus.SPECIAL_BREAK:
-          setTimeout(() => {
-            notification(
-              "Break time finished.",
-              {
-                body: `Stay focused as much as possible for ${
-                  config.stayFocus
-                } ${
-                  isEqualToOne(config.stayFocus) ? "minute" : "minutes"
-                }.`,
-              },
-              settings.enableVoiceAssistance && breakFinishedWav
-            );
-
-            dispatch(setTimerType(TimerStatus.STAY_FOCUS));
-
-            if (!settings.autoStartWorkTime) {
-              dispatch(setPlay(false));
-            }
-          }, 1000);
-          break;
-      }
-    }
-  }, [
-    count,
-    timer.round,
-    timer.playing,
-    timer.timerType,
-    dispatch,
-    notification,
-    config.stayFocus,
-    config.shortBreak,
-    config.longBreak,
-    config.sessionRounds,
-    settings.notificationType,
-    settings.autoStartWorkTime,
-    settings.enableVoiceAssistance,
-    hasNotified30Seconds,
-    hasNotified60Seconds,
-    hasNotifiedBreak,
-    setHasNotified30Seconds,
-    setHasNotified60Seconds,
-    setHasNotifiedBreak,
-  ]);
-
-  useEffect(() => {
     if (settings.enableFullscreenBreak) {
-      if (timer.timerType !== TimerStatus.STAY_FOCUS) {
-        setShouldFullscreen(true);
-      } else {
-        setShouldFullscreen(false);
-      }
+      setShouldFullscreen(timer.timerType !== TimerStatus.STAY_FOCUS);
     }
   }, [settings.enableFullscreenBreak, timer.timerType]);
+
+  const resetTimerAction = useCallback(() => {
+    if (hasEngine()) {
+      engine.reset().then(applySnapshot).catch(console.error);
+    }
+  }, [applySnapshot]);
 
   return (
     <CounterContext.Provider
       value={{
-        count: Math.ceil(count),
+        count,
         duration,
         resetTimerAction,
         shouldFullscreen,
