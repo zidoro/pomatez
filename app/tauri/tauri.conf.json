@@ -32,7 +32,8 @@
         "connect-src": "'self' ipc: http://ipc.localhost"
       },
       "devCsp": "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: ws://localhost:3000 http://localhost:3000 ipc: http://ipc.localhost"
-    }
+    },
+    "macOSPrivateApi": true
   },
   "bundle": {
     "active": true,

@@ -45,7 +45,19 @@ const minutes = (n: number) =>
  * Shows the timer engine's state to the screens and turns its events into
  * notifications and sounds. It does no timekeeping of its own.
  */
-const CounterProvider: React.FC = ({ children }) => {
+type ProviderProps = {
+  /**
+   * A mirror only shows the timer. The main window is the one that sends
+   * settings to the engine, gives notifications and keeps the Mac awake, so
+   * the menu bar panel uses a mirror to avoid doing all of that twice.
+   */
+  mirror?: boolean;
+};
+
+const CounterProvider: React.FC<ProviderProps> = ({
+  children,
+  mirror = false,
+}) => {
   const dispatch = useAppDispatch();
 
   const timer = useAppSelector((state) => state.timer);
@@ -153,27 +165,30 @@ const CounterProvider: React.FC = ({ children }) => {
     if (!hasEngine()) return;
 
     const unlistenState = engine.onState(applySnapshot);
-    const unlistenEvent = engine.onEvent(onEngineEvent);
+    const unlistenEvent = mirror
+      ? Promise.resolve(() => {})
+      : engine.onEvent(onEngineEvent);
     engine.getState().then(applySnapshot).catch(console.error);
 
     return () => {
       unlistenState.then((f) => f());
       unlistenEvent.then((f) => f());
     };
-  }, [applySnapshot, onEngineEvent]);
+  }, [applySnapshot, onEngineEvent, mirror]);
 
   // Send the saved settings to the engine whenever they change.
   useEffect(() => {
-    if (!hasEngine()) return;
+    if (!hasEngine() || mirror) return;
     engine
       .setConfig(toEngineConfig(config, settings.autoStartWorkTime))
       .then(applySnapshot)
       .catch(console.error);
-  }, [config, settings.autoStartWorkTime, applySnapshot]);
+  }, [config, settings.autoStartWorkTime, applySnapshot, mirror]);
 
   // "60 seconds left" before a break ends, "30 seconds left" before focus ends.
   useEffect(() => {
-    if (settings.notificationType !== "extra" || count <= 0) return;
+    if (mirror || settings.notificationType !== "extra" || count <= 0)
+      return;
 
     const voice = settings.enableVoiceAssistance;
     if (timer.timerType === TimerStatus.STAY_FOCUS) {
@@ -199,15 +214,23 @@ const CounterProvider: React.FC = ({ children }) => {
     settings.notificationType,
     settings.enableVoiceAssistance,
     notification,
+    mirror,
   ]);
 
   useEffect(() => {
+    if (mirror) return;
     if (timer.playing && timer.timerType !== TimerStatus.STAY_FOCUS) {
       preventSleeping();
     } else {
       allowSleeping();
     }
-  }, [timer.playing, timer.timerType, preventSleeping, allowSleeping]);
+  }, [
+    timer.playing,
+    timer.timerType,
+    preventSleeping,
+    allowSleeping,
+    mirror,
+  ]);
 
   useEffect(() => {
     if (settings.enableFullscreenBreak) {

@@ -9,6 +9,7 @@ use tauri::{Builder, LogicalSize, Runtime, Wry};
 struct WindowSize;
 
 use crate::system_tray;
+use crate::popover;
 use crate::timer;
 #[cfg(desktop)]
 use crate::updater;
@@ -253,7 +254,10 @@ impl PomatezCommands for Builder<Wry> {
             timer::timer_reset,
             timer::timer_reset_rounds,
             timer::timer_set_config,
-            timer::sessions_since
+            timer::sessions_since,
+            popover::open_main_window,
+            popover::hide_popover,
+            popover::quit_app
         ])
     }
 
@@ -275,7 +279,10 @@ impl PomatezCommands for Builder<Wry> {
             timer::timer_reset,
             timer::timer_reset_rounds,
             timer::timer_set_config,
-            timer::sessions_since
+            timer::sessions_since,
+            popover::open_main_window,
+            popover::hide_popover,
+            popover::quit_app
         ])
     }
 }

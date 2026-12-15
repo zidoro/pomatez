@@ -24,7 +24,7 @@ tauri-build = { version = "2", features = [] }
 serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 url = "2"
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
 reqwest = { version = "0.12", features = ["json"] }
 tauri-plugin-autostart = "2"
 lazy_static = "1"

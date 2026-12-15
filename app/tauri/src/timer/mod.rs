@@ -130,6 +130,9 @@ fn run_clock<R: Runtime>(app: AppHandle<R>, service: SharedTimer) {
         let key = (shown_second, snapshot.playing, snapshot.phase);
         if last_sent != Some(key) || !result.events.is_empty() {
             let _ = app.emit(STATE_EVENT, &snapshot);
+            // Time left next to the menu bar icon while a phase runs.
+            let title = snapshot.playing.then(|| menu_bar_time(shown_second));
+            crate::system_tray::set_tray_title(&app, title.as_deref());
             last_sent = Some(key);
         }
         for event in &result.events {
@@ -137,6 +140,17 @@ fn run_clock<R: Runtime>(app: AppHandle<R>, service: SharedTimer) {
         }
 
         thread::sleep(TICK);
+    }
+}
+
+/// "mm:ss", or "h:mm:ss" from an hour up.
+pub fn menu_bar_time(seconds: i64) -> String {
+    let s = seconds.max(0);
+    let (h, m, sec) = (s / 3600, (s % 3600) / 60, s % 60);
+    if h > 0 {
+        format!("{h}:{m:02}:{sec:02}")
+    } else {
+        format!("{m:02}:{sec:02}")
     }
 }
 
@@ -236,5 +250,18 @@ mod app_nap {
     pub struct Guard;
     impl Guard {
         pub fn set(&mut self, _active: bool) {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::menu_bar_time;
+
+    #[test]
+    fn formats_menu_bar_time() {
+        assert_eq!(menu_bar_time(1500), "25:00");
+        assert_eq!(menu_bar_time(59), "00:59");
+        assert_eq!(menu_bar_time(3725), "1:02:05");
+        assert_eq!(menu_bar_time(-3), "00:00");
     }
 }

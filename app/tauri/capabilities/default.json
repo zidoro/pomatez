@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capabilities for the Pomatez main window",
-  "windows": ["main"],
+  "description": "Capabilities for the main window and the menu bar panel",
+  "windows": ["main", "popover"],
   "permissions": [
     "core:default",
     "core:event:default",

@@ -4,6 +4,7 @@ use tauri_plugin_autostart::MacosLauncher;
 #[macro_use]
 mod commands;
 mod db;
+mod popover;
 mod system_tray;
 mod timer;
 
@@ -60,6 +61,12 @@ pub fn run() {
 
     #[cfg(desktop)]
     app.run(|app_handle, e| {
+        // Clicking the Dock icon brings back the main window.
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Reopen { .. } = e {
+            popover::show_main(app_handle);
+        }
+
         if let RunEvent::Ready = e {
             app_handle.register_global_shortcuts();
 
